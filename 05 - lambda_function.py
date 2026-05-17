@@ -11,8 +11,8 @@ cloudwatch_metric = os.environ['cloudwatch_metric']
 topic_arn = os.environ['topic_arn']
 
 # AWS Services
-cloudwatch = boto3.client('cloudwatch', region_name='eu-west-1')
-sns = boto3.client('sns', region_name='eu-west-1')
+cloudwatch = boto3.client('cloudwatch', region_name='us-east-1')
+sns = boto3.client('sns', region_name='us-east-1')
 
 
 def lambda_handler(event, context):

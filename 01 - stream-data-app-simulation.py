@@ -51,7 +51,7 @@ def stream_data_simulator(input_s3_bucket, input_s3_key):
 
             # Write to Kinesis Streams:
             response = kinesis_client.put_record(StreamName=kinesis_stream_name,
-                                                 Data=json.dumps(json_load, indent=4),
+                                                 Data=json.dumps(json_load),
                                                  PartitionKey=str(json_load[streaming_partition_key]))
             print(response)
 

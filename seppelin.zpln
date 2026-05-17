@@ -1,0 +1,262 @@
+{
+  "name": "sql-flink-hamza-914216784354",
+  "id": "2GVYEF5EJ",
+  "defaultInterpreterGroup": "flink",
+  "version": "0.9.0",
+  "noteParams": {},
+  "noteForms": {},
+  "angularObjects": {},
+  "config": {
+    "isZeppelinNotebookCronEnable": false,
+    "looknfeel": "default",
+    "personalizedMode": "false"
+  },
+  "info": {},
+  "path": "/sql-flink-hamza-914216784354",
+  "paragraphs": [
+    {
+      "text": "%md\n## Streaming Lab: Apache Flink - Using SQL - Demo 1",
+      "user": "anonymous",
+      "dateUpdated": "2022-02-09T15:08:05+0000",
+      "progress": 0,
+      "config": {
+        "tableHide": false,
+        "editorSetting": {
+          "language": "markdown",
+          "editOnDblClick": true,
+          "completionKey": "TAB",
+          "completionSupport": false
+        },
+        "colWidth": 12,
+        "editorMode": "ace/mode/markdown",
+        "fontSize": 9,
+        "editorHide": true,
+        "results": {},
+        "enabled": true
+      },
+      "settings": {
+        "params": {},
+        "forms": {}
+      },
+      "results": {
+        "code": "SUCCESS",
+        "msg": [
+          {
+            "type": "HTML",
+            "data": "<div class=\"markdown-body\">\n<h2>Streaming Lab: Apache Flink - Using SQL - Demo 1</h2>\n</div>"
+          }
+        ]
+      },
+      "apps": [],
+      "runtimeInfos": {},
+      "progressUpdateIntervalMs": 500,
+      "jobName": "paragraph_1644419285901_1298017607",
+      "id": "paragraph_1644079724213_1071705746",
+      "dateCreated": "2022-02-09T15:08:05+0000",
+      "status": "READY",
+      "focus": true,
+      "$$hashKey": "object:24497"
+    },
+    {
+      "text": "%md\n#### Data pipeline: Kinesis Stream --> KDA and Apache Flink --> Kinesis Stream --> S3 Analytics Layer",
+      "user": "anonymous",
+      "dateUpdated": "2022-02-09T15:08:05+0000",
+      "progress": 0,
+      "config": {
+        "tableHide": false,
+        "editorSetting": {
+          "language": "markdown",
+          "editOnDblClick": true,
+          "completionKey": "TAB",
+          "completionSupport": false
+        },
+        "colWidth": 12,
+        "editorMode": "ace/mode/markdown",
+        "fontSize": 9,
+        "editorHide": true,
+        "results": {},
+        "enabled": true
+      },
+      "settings": {
+        "params": {},
+        "forms": {}
+      },
+      "results": {
+        "code": "SUCCESS",
+        "msg": [
+          {
+            "type": "HTML",
+            "data": "<div class=\"markdown-body\">\n<h4>Data pipeline: Kinesis Stream &ndash;&gt; KDA and Apache Flink &ndash;&gt; Kinesis Stream &ndash;&gt; S3 Analytics Layer</h4>\n</div>"
+          }
+        ]
+      },
+      "apps": [],
+      "runtimeInfos": {},
+      "progressUpdateIntervalMs": 500,
+      "jobName": "paragraph_1644419285902_1907597131",
+      "id": "paragraph_1644419083868_1242358902",
+      "dateCreated": "2022-02-09T15:08:05+0000",
+      "status": "READY",
+      "$$hashKey": "object:24498"
+    },
+    {
+      "text": "%flink\n\nimport org.apache.flink.streaming.api.scala._\n\nval env = StreamExecutionEnvironment.getExecutionEnvironment\n\nenv.enableCheckpointing(10000)\n\nprintln(\"Checkpointing enabled: 10 second intervals\")",
+      "user": "anonymous",
+      "dateUpdated": "2022-02-09T15:08:05+0000",
+      "progress": 0,
+      "config": {
+        "editorSetting": {
+          "language": "scala",
+          "editOnDblClick": false,
+          "completionKey": "TAB",
+          "completionSupport": true
+        },
+        "colWidth": 12,
+        "editorMode": "ace/mode/scala",
+        "fontSize": 9,
+        "editorHide": false,
+        "results": {},
+        "enabled": true
+      },
+      "settings": {
+        "params": {},
+        "forms": {}
+      },
+      "results": {
+        "code": "SUCCESS",
+        "msg": [
+          {
+            "type": "TEXT",
+            "data": "import org.apache.flink.streaming.api.scala._\nenv: org.apache.flink.streaming.api.scala.StreamExecutionEnvironment = org.apache.flink.streaming.api.scala.StreamExecutionEnvironment@41a995b\nres10: org.apache.flink.streaming.api.scala.StreamExecutionEnvironment = org.apache.flink.streaming.api.scala.StreamExecutionEnvironment@41a995b\nCheckpointing enabled: 10 second intervals\n"
+          }
+        ]
+      },
+      "apps": [],
+      "runtimeInfos": {},
+      "progressUpdateIntervalMs": 500,
+      "jobName": "paragraph_checkpointing_001",
+      "id": "paragraph_checkpointing_001",
+      "dateCreated": "2022-02-09T15:08:05+0000",
+      "status": "READY",
+      "$$hashKey": "object:24496"
+    },
+    {
+      "text": "%flink.ssql\n\n/*\n  PARAGRAPH 1 — TABLE DEFINITIONS\n\n  FIX: RowTime field should not be null error\n  ROOT CAUSE: Txn_Timestamp was TIMESTAMP(3) with a WATERMARK defined on it.\n              When even ONE record from Kinesis has a null Txn_Timestamp,\n              Flink's WatermarkAssigner crashes immediately.\n\n  SOLUTION 1: Changed Txn_Timestamp from TIMESTAMP(3) → STRING\n              Flink no longer tries to auto-parse it as a timestamp,\n              so null or malformed values don't crash the job.\n\n  SOLUTION 2: Replaced WATERMARK on Txn_Timestamp with PROCTIME()\n              PROCTIME() uses Flink's internal processing clock — it is\n              NEVER null — so the watermark assigner never crashes.\n\n  SOLUTION 3: Added 'json.ignore-parse-errors' = 'true'\n              Any record where JSON fields fail to parse gets skipped\n              instead of crashing the entire job.\n*/\n\nDROP TABLE IF EXISTS us_accidents_stream;\n\nCREATE TABLE us_accidents_stream (\n  `ID`                    VARCHAR(50),\n  `Severity`              BIGINT,\n  `Start_Time`            VARCHAR(50),\n  `End_Time`              VARCHAR(50),\n  `Start_Lat`             VARCHAR(50),\n  `Start_Lng`             VARCHAR(50),\n  `End_Lat`               VARCHAR(50),\n  `End_Lng`               VARCHAR(50),\n  `Distance(mi)`          VARCHAR(50),\n  `Description`           VARCHAR(500),\n  `Number`                VARCHAR(50),\n  `Street`                VARCHAR(50),\n  `Side`                  VARCHAR(50),\n  `City`                  VARCHAR(50),\n  `County`                VARCHAR(50),\n  `State`                 VARCHAR(50),\n  `Zipcode`               VARCHAR(50),\n  `Country`               VARCHAR(50),\n  `Timezone`              VARCHAR(50),\n  `Airport_Code`          VARCHAR(50),\n  `Weather_Timestamp`     VARCHAR(50),\n  `Temperature(F)`        VARCHAR(50),\n  `Wind_Chill(F)`         VARCHAR(50),\n  `Humidity(%)`           VARCHAR(50),\n  `Pressure(in)`          VARCHAR(50),\n  `Visibility(mi)`        VARCHAR(50),\n  `Wind_Direction`        STRING,\n  `Wind_Speed(mph)`       VARCHAR(50),\n  `Precipitation(in)`     VARCHAR(50),\n  `Weather_Condition`     VARCHAR(50),\n  `Amenity`               VARCHAR(50),\n  `Bump`                  VARCHAR(10),\n  `Crossing`              VARCHAR(10),\n  `Give_Way`              VARCHAR(10),\n  `Junction`              VARCHAR(10),\n  `No_Exit`               VARCHAR(10),\n  `Railway`               VARCHAR(10),\n  `Roundabout`            VARCHAR(10),\n  `Station`               VARCHAR(10),\n  `Stop`                  VARCHAR(10),\n  `Traffic_Calming`       VARCHAR(10),\n  `Traffic_Signal`        VARCHAR(10),\n  `Turning_Loop`          VARCHAR(10),\n  `Sunrise_Sunset`        VARCHAR(50),\n  `Civil_Twilight`        VARCHAR(50),\n  `Nautical_Twilight`     VARCHAR(50),\n  `Astronomical_Twilight` VARCHAR(50),\n  `Txn_Timestamp`         VARCHAR(50),\n  `proc_time`             AS PROCTIME()\n)\nPARTITIONED BY (Severity)\nWITH (\n  'connector'                            = 'kinesis',\n  'stream'                               = 'us-accidents-data-stream-01',\n  'aws.region'                           = 'us-east-1',\n  'scan.stream.initpos'                  = 'TRIM_HORIZON',\n  'format'                               = 'json',\n  'json.ignore-parse-errors'             = 'true',\n  'scan.shard.getrecords.maxretries'     = '10',\n  'scan.shard.getrecords.intervalmillis' = '1000'\n);\n\n\n/*\n  OUTPUT TABLE 1 → Kinesis Stream 2 (real-time alerting path)\n  Flink → Stream 2 → Lambda → CloudWatch + SNS\n\n  NOTE: Txn_Timestamp is now VARCHAR(50) to match the input table change.\n        The output stream carries it as a plain string — Lambda reads it fine.\n*/\nDROP TABLE IF EXISTS us_accidents_stream_1_results;\n\nCREATE TABLE us_accidents_stream_1_results (\n  `ID`            VARCHAR(50),\n  `Severity`      BIGINT,\n  `City`          VARCHAR(50),\n  `County`        VARCHAR(50),\n  `Txn_Timestamp` VARCHAR(50)\n)\nWITH (\n  'connector'                      = 'kinesis',\n  'stream'                         = 'us-accidents-data-stream-02',\n  'aws.region'                     = 'us-east-1',\n  'format'                         = 'json',\n  'json.timestamp-format.standard' = 'ISO-8601'\n);",
+      "user": "anonymous",
+      "dateUpdated": "2022-02-09T15:08:05+0000",
+      "progress": 0,
+      "config": {
+        "editorSetting": {
+          "language": "sql",
+          "editOnDblClick": false,
+          "completionKey": "TAB",
+          "completionSupport": true
+        },
+        "colWidth": 12,
+        "editorMode": "ace/mode/sql",
+        "fontSize": 9,
+        "editorHide": false,
+        "results": {},
+        "enabled": true
+      },
+      "settings": {
+        "params": {},
+        "forms": {}
+      },
+      "results": {
+        "code": "SUCCESS",
+        "msg": [
+          {
+            "type": "TEXT",
+            "data": "Table has been dropped.\nTable has been created.\nTable has been dropped.\nTable has been created.\n"
+          }
+        ]
+      },
+      "apps": [],
+      "runtimeInfos": {},
+      "progressUpdateIntervalMs": 500,
+      "jobName": "paragraph_1644419285902_1146710055",
+      "id": "paragraph_1644099104676_1577171503",
+      "dateCreated": "2022-02-09T15:08:05+0000",
+      "status": "READY",
+      "$$hashKey": "object:24499"
+    },
+    {
+      "text": "%flink.ssql\n\n/*\n  OUTPUT TABLE 2 → S3 Analytics Layer\n  Flink → Glue Data Catalog (auto-registered) → S3 Analytics Layer → Athena\n\n  NOTE: Txn_Timestamp is STRING here too, consistent with input table.\n        proc_time is NOT included — it is a computed column, not stored.\n\n  SETTINGS EXPLAINED:\n  - sink.rolling-policy.rollover-interval = 60s\n      Close and commit the current file after 60 seconds.\n  - sink.rolling-policy.check-interval = 10s\n      Check every 10 seconds whether rollover conditions are met.\n  - sink.rolling-policy.file-size = 1MB\n      Also close the file when it reaches 1MB (important for small datasets —\n      128MB would never be reached with 100 sample records).\n  - sink.partition-commit.policy.kind = success-file\n      Write a _SUCCESS marker file when partition is committed.\n  - sink.partition-commit.delay = 1 min\n      Wait 1 minute before committing a partition (ensuring all data is written).\n*/\nDROP TABLE IF EXISTS us_accidents_analytics_sink;\n\nCREATE TABLE us_accidents_analytics_sink (\n  `ID`            STRING,\n  `Severity`      BIGINT,\n  `City`          STRING,\n  `County`        STRING,\n  `State`         STRING,\n  `Description`   STRING,\n  `Txn_Timestamp` STRING\n)\nPARTITIONED BY (State)\nWITH (\n  'connector'                             = 'filesystem',\n  'path'                                  = 's3://us-accidents-analytics-useast1-914216784354-dev/analytics-output/',\n  'format'                                = 'json',\n  'sink.rolling-policy.rollover-interval' = '60 s',\n  'sink.rolling-policy.check-interval'    = '10 s',\n  'sink.rolling-policy.file-size'         = '1MB',\n  'sink.partition-commit.policy.kind'     = 'success-file',\n  'sink.partition-commit.delay'           = '1 min'\n);",
+      "user": "anonymous",
+      "dateUpdated": "2022-02-09T15:08:05+0000",
+      "progress": 0,
+      "config": {
+        "editorSetting": {
+          "language": "sql",
+          "editOnDblClick": false,
+          "completionKey": "TAB",
+          "completionSupport": true
+        },
+        "colWidth": 12,
+        "editorMode": "ace/mode/sql",
+        "fontSize": 9,
+        "editorHide": false,
+        "results": {},
+        "enabled": true
+      },
+      "settings": {
+        "params": {},
+        "forms": {}
+      },
+      "results": {
+        "code": "SUCCESS",
+        "msg": [
+          {
+            "type": "TEXT",
+            "data": "Table has been dropped.\nTable has been created.\n"
+          }
+        ]
+      },
+      "apps": [],
+      "runtimeInfos": {},
+      "progressUpdateIntervalMs": 500,
+      "jobName": "paragraph_1644419285902_1146710057",
+      "id": "paragraph_1644099104676_1577171505",
+      "dateCreated": "2022-02-09T15:08:05+0000",
+      "status": "READY",
+      "$$hashKey": "object:24501"
+    },
+    {
+      "text": "%flink.ssql(type=update)\n\n/*\n  SINGLE FLINK JOB — Both output paths combined using STATEMENT SET\n\n  WHY STATEMENT SET instead of two separate INSERT paragraphs:\n  - Two separate paragraphs = two separate Flink jobs\n  - Both jobs try to read from the SAME Kinesis shard simultaneously\n  - One job starves the other → S3 sink gets little or no data\n  - Files never fill up → no checkpoint commit → S3 stays empty\n\n  STATEMENT SET = ONE Flink job with two output sinks:\n  - Kinesis Stream 1 is read ONCE\n  - Data fans out to Stream 2 AND S3 simultaneously\n  - Single checkpoint covers BOTH sinks\n  - S3 files are committed at every 10-second checkpoint ✅\n\n  EXECUTION ORDER:\n  1. Run Paragraph 3 (Checkpointing)    ← MUST BE FIRST\n  2. Run Paragraph 4 (Table definitions)\n  3. Run Paragraph 5 (S3 sink table)\n  4. Run this paragraph (starts the streaming job)\n  5. Start simulator in CloudShell: python stream_simulator.py\n  6. Wait ~60 seconds then check S3 analytics-output/ for State=XX/ folders\n*/\n\nEXECUTE STATEMENT SET\nBEGIN\n\n  INSERT INTO us_accidents_stream_1_results\n  SELECT\n    ID,\n    Severity,\n    City,\n    County,\n    Txn_Timestamp\n  FROM us_accidents_stream\n  WHERE Severity > 3;\n\n  INSERT INTO us_accidents_analytics_sink\n  SELECT\n    ID,\n    Severity,\n    City,\n    County,\n    State,\n    Description,\n    Txn_Timestamp\n  FROM us_accidents_stream\n  WHERE Severity > 3;\n\nEND;",
+      "user": "anonymous",
+      "dateUpdated": "2022-02-09T15:08:05+0000",
+      "progress": 0,
+      "config": {
+        "editorSetting": {
+          "language": "sql",
+          "editOnDblClick": false,
+          "completionKey": "TAB",
+          "completionSupport": true
+        },
+        "colWidth": 12,
+        "editorMode": "ace/mode/sql",
+        "fontSize": 9,
+        "editorHide": false,
+        "results": {},
+        "enabled": true
+      },
+      "settings": {
+        "params": {},
+        "forms": {}
+      },
+      "results": {
+        "code": "SUCCESS",
+        "msg": []
+      },
+      "apps": [],
+      "runtimeInfos": {},
+      "progressUpdateIntervalMs": 500,
+      "jobName": "paragraph_statement_set_001",
+      "id": "paragraph_statement_set_001",
+      "dateCreated": "2022-02-09T15:08:05+0000",
+      "status": "READY",
+      "$$hashKey": "object:24503"
+    }
+  ]
+}
